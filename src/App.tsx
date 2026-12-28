@@ -4,7 +4,7 @@ import { PitchStabilizer, type SignalState } from "./pitch/stabilizer";
 import { PitchSessionMetrics, type PitchSessionSummary } from "./pitch/sessionMetrics";
 import { getViolinStrings, selectCandidateForString, selectViolinCandidate, type TuningState, type ViolinStringId } from "./tuning/violin";
 import { BUILD_VERSION } from "./version";
-import { AutoFingerTracker, getPracticeTarget, PracticeTracker, type AutoPracticeResult, type Finger, type PracticeReading } from "./practice/firstPosition";
+import { practiceRange, type Position, AutoFingerTracker, getPracticeTarget, PracticeTracker, type AutoPracticeResult, type Finger, type PracticeReading } from "./practice/firstPosition";
 import { PracticePage } from "./practice/PracticePage";
 import { MetronomePage } from "./metronome/MetronomePage";
 import { BottomNav, type AppPage } from "./BottomNav";
@@ -62,6 +62,8 @@ const nowLabel = () => new Date().toLocaleTimeString("zh-CN", { hour12: false })
 export default function App() {
   const [page, setPage] = useState<AppPage>("tuner");
   const pageRef = useRef<AppPage>("tuner");
+  const [position, setPosition] = useState<Position>(() => localStorage.getItem("practice-position") === "3" ? 3 : 1);
+  const positionRef = useRef(position);
   const practiceTrackerRef = useRef(new PracticeTracker());
   const autoFingerTrackerRef = useRef(new AutoFingerTracker());
   const practiceModeRef = useRef<"auto" | "manual">("auto");
@@ -217,13 +219,13 @@ export default function App() {
         }
 
         const startedAt = performance.now();
-        const result = detectPitchYin(event.data.samples, event.data.sampleRate, pageRef.current === "practice" ? { minFrequency: 170, maxFrequency: 1150 } : undefined);
+        const result = detectPitchYin(event.data.samples, event.data.sampleRate, pageRef.current === "practice" ? practiceRange(positionRef.current) : undefined);
         if (pageRef.current === "practice") {
           if (practiceModeRef.current === "auto") {
-            setAutoPracticeResult(autoFingerTrackerRef.current.update(result?.frequencyHz ?? null, result?.confidence ?? 0, practiceTargetRef.current.stringId, referenceA4Ref.current, event.data.capturedAt * 1000));
+            setAutoPracticeResult(autoFingerTrackerRef.current.update(result?.frequencyHz ?? null, result?.confidence ?? 0, practiceTargetRef.current.stringId, referenceA4Ref.current, event.data.capturedAt * 1000, positionRef.current));
             return;
           }
-          const target = getPracticeTarget(practiceTargetRef.current.stringId, practiceTargetRef.current.finger, referenceA4Ref.current);
+          const target = getPracticeTarget(practiceTargetRef.current.stringId, practiceTargetRef.current.finger, referenceA4Ref.current, positionRef.current);
           setPracticeReading(practiceTrackerRef.current.update(result?.frequencyHz ?? null, result?.confidence ?? 0, target.targetFrequencyHz, event.data.capturedAt * 1000));
           return;
         }
@@ -411,6 +413,13 @@ export default function App() {
 
   if (page === "practice") return <>
     <PracticePage
+      position={position}
+      onPositionChange={next => {
+        positionRef.current = next;
+        changePracticeTarget(practiceString, practiceFinger);
+        setPosition(next);
+        localStorage.setItem("practice-position", String(next));
+      }}
       stringId={practiceString}
       finger={practiceFinger}
       mode={practiceMode}

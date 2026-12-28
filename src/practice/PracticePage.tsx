@@ -1,7 +1,9 @@
-import { getPracticeTarget, type AutoPracticeResult, type Finger, type PracticeReading } from "./firstPosition";
+import { getPracticeTarget, type AutoPracticeResult, type Position, type Finger, type PracticeReading } from "./firstPosition";
 import type { ViolinStringId } from "../tuning/violin";
 
 type Props = {
+  position: Position;
+  onPositionChange: (position: Position) => void;
   stringId: ViolinStringId;
   finger: Finger;
   mode: "auto" | "manual";
@@ -20,8 +22,8 @@ type Props = {
 
 const stateLabels = { low: "偏低", "in-tune": "音准", high: "偏高", far: "与目标音差距较大" } as const;
 
-export function PracticePage({ stringId, finger, mode, onModeChange, onStringChange, onFingerChange, referenceA4, reading, autoResult, status, error, onStart, onStop, onResume }: Props) {
-  const target = mode === "auto" ? autoResult.target : getPracticeTarget(stringId, finger, referenceA4);
+export function PracticePage({ position, onPositionChange, stringId, finger, mode, onModeChange, onStringChange, onFingerChange, referenceA4, reading, autoResult, status, error, onStart, onStop, onResume }: Props) {
+  const target = mode === "auto" ? autoResult.target : getPracticeTarget(stringId, finger, referenceA4, position);
   const currentReading = mode === "auto" ? autoResult.reading : reading;
   const cents = currentReading?.cents ?? 0;
   const inRange = currentReading && currentReading.state !== "far";
@@ -35,13 +37,12 @@ export function PracticePage({ stringId, finger, mode, onModeChange, onStringCha
 
   return (
     <main className={`app-shell practice-shell practice-${state}`}>
-      <header className="practice-header">
+      <header className="practice-header" style={{ position: "relative" }}>
+        <select className="position-select" aria-label="练习把位" value={position} onChange={e => onPositionChange(e.target.value === "3" ? 3 : 1)}><option value="1">第一把位</option><option value="3">第三把位</option></select>
         <span className="practice-header-title">音准练习</span>
       </header>
 
-      <section className="practice-intro">
-        <p className="eyebrow">第一把位</p>
-      </section>
+
 
       <section className="practice-choices" aria-label="练习目标">
         <div className="choice-heading"><strong>选择琴弦</strong></div>
@@ -57,7 +58,7 @@ export function PracticePage({ stringId, finger, mode, onModeChange, onStringCha
           {([1, 2, 3, 4] as const).map((item) => <button key={item} aria-pressed={finger === item} className={finger === item ? "chosen" : ""} onClick={() => onFingerChange(item)}>{item} 指</button>)}
         </div> : <div className="practice-finger-guide practice-note-row" aria-label="本弦按指目标">
           {([1, 2, 3, 4] as const).map((item) => {
-            const note = getPracticeTarget(stringId, item, referenceA4);
+            const note = getPracticeTarget(stringId, item, referenceA4, position);
             return <span key={item} className={target?.finger === item ? "active" : ""}><b>{item} 指</b><small>{note.solfege}</small></span>;
           })}
         </div>}
